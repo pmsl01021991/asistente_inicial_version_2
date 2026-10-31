@@ -193,6 +193,13 @@ def reconocer_rostro(hablar):
                 )
 
                 etiqueta, confianza = reconocedor.predict(rostro)
+                
+                print(
+    f"[RECONOCIMIENTO FACIAL] "
+    f"Etiqueta: {etiqueta} | "
+    f"Confianza: {confianza:.2f} | "
+    f"Umbral: {UMBRAL_RECONOCIMIENTO}"
+)
 
                 if (
                     confianza < UMBRAL_RECONOCIMIENTO

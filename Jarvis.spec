@@ -1,7 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.utils.hooks import collect_all
 
-datas = [('jarvis4.gif', '.'), ('contactos.json', '.'), ('yolov8s.pt', '.'), ('modelos', 'modelos'), ('ffmpeg', 'ffmpeg'), ('whatsapp-server-dist', 'whatsapp-server')]
+datas = [('jarvis4.gif', '.'), ('contactos.json', '.'), ('yolov8s.pt', '.'), ('modelos', 'modelos'), ('ffmpeg', 'ffmpeg'), ('whatsapp-server-dist', 'whatsapp-server'), ('aplausos.mp3', '.'), ('risas.mp3', '.'), ('tony_stark_snap.mp3', '.'), ('explosion.mp3', '.'), ('llorar.mp3', '.'), ('estornudar.mp3', '.'), ('toser.mp3', '.')]
 binaries = []
 hiddenimports = ['PIL', 'PIL.Image', 'PIL.ImageTk', 'PIL.ImageSequence', 'cv2', 'ultralytics', 'speech_recognition', 'pyautogui', 'pyperclip', 'requests', 'cryptography', 'cryptography.fernet', 'edge_tts', 'pygame', 'pyaudio']
 tmp_ret = collect_all('PIL')

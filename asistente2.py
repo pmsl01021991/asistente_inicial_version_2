@@ -21,6 +21,7 @@ import reconocimiento_facial
 from iniciar_whatsapp_server import iniciar_servidor_whatsapp
 from comandos_archivos import procesar_archivo
 from seguridad_asistente import configurar_clave, verificar_clave, cargar_clave
+from explicacion_visual import ExplicacionVisual
 
 escuchando = True
 microfono_bloqueado = False
@@ -36,6 +37,29 @@ def normalizar_texto(texto):
         if unicodedata.category(c) != 'Mn'
     )
     return texto
+
+def es_consulta_explicativa(comando):
+
+    patrones = [
+        "explicame",
+        "explica",
+        "como funciona",
+        "como funcionan",
+        "como se produce",
+        "como se realiza",
+        "como trabaja",
+        "que es",
+        "que son",
+        "describe",
+        "ensename",
+        "quiero aprender",
+        "quiero saber como"
+    ]
+
+    return any(
+        patron in comando
+        for patron in patrones
+    )
     
 def limpiar_texto(texto):
     return texto.replace("\n", " ").strip()[:500]
@@ -74,7 +98,7 @@ def escuchar_comando(silencioso=False):
     global ultimo_audio, jarvis_hablando, microfono_calibrado, ULTIMA_INTERACCION
 
     # ⏳ Evitar capturar eco del propio audio
-    if time.time() - ultimo_audio < 3.5:
+    if not silencioso and time.time() - ultimo_audio < 3.5:
         return ""
 
     # 🔇 Micrófono apagado
@@ -351,23 +375,57 @@ def ejecutar_comando(comando):
             comando)
         return
 
-    # 🧠 RESPUESTA NORMAL CON OLLAMA
-    else:
+        # --------------------------------
+    # EXPLICACIÓN VISUAL AUTOMÁTICA
+    # --------------------------------
+
+    elif es_consulta_explicativa(comando):
+
         jarvis_ui.cambiar_color_texto("pensando")
-        jarvis_ui.actualizar_estado("🧠 Pensando...")
-        
+
+        jarvis_ui.actualizar_estado(
+            "Preparando explicación visual..."
+        )
+
+        iniciado = explicacion_visual.iniciar(comando)
+
+        if not iniciado:
+            hablar(
+                "Señor, ya estoy realizando una explicación."
+            )
+
+        return
+
+    # --------------------------------
+    # RESPUESTA NORMAL CON OLLAMA
+    # --------------------------------
+
+    else:
+
+        jarvis_ui.cambiar_color_texto("pensando")
+
+        jarvis_ui.actualizar_estado(
+            "🧠 Pensando..."
+        )
+
         analizar_y_guardar_info(comando)
         guardar_memoria()
 
         respuesta = ollama.preguntar(comando)
 
         jarvis_ui.cambiar_color_texto("hablando")
-        jarvis_ui.actualizar_estado("🗣️ Hablando...")
+
+        jarvis_ui.actualizar_estado(
+            "🗣️ Hablando..."
+        )
 
         hablar(respuesta, mostrar=False)
 
         jarvis_ui.cambiar_color_texto("Esperando")
-        jarvis_ui.actualizar_estado("Esperando comando...")
+
+        jarvis_ui.actualizar_estado(
+            "Esperando comando..."
+        )
     
 ACTIVADORES = (
     "jarvis",
@@ -392,11 +450,26 @@ def recurso(ruta_relativa):
 
     return os.path.join(base_path, ruta_relativa)
 
+bloqueo_reproduccion = threading.Lock()
+
+
 def hablar(texto, mostrar=False):
+
+    global jarvis_hablando, ultimo_audio
+
     if mostrar:
         print("Jarvis:", texto)
 
-    asyncio.run(_hablar(texto))
+    with bloqueo_reproduccion:
+
+        jarvis_hablando = True
+
+        try:
+            asyncio.run(_hablar(texto))
+
+        finally:
+            jarvis_hablando = False
+            ultimo_audio = time.time()
 
 async def _hablar(texto):
     archivo = "voz.mp3"
@@ -507,7 +580,11 @@ def iniciar_jarvis():
 
                     continue
 
-                if jarvis_hablando or time.time() - ultimo_audio < 2.0:
+                if (
+                    jarvis_hablando
+                    or explicacion_visual.esta_ejecutando()
+                    or time.time() - ultimo_audio < 2.0
+                ):
                     time.sleep(0.1)
                     continue
 
@@ -563,7 +640,22 @@ estado = {
     "escuchando": True,
     "microfono_bloqueado": False,
     "ultimo_audio": 0,
-    "efecto_explosion": lambda: None}
+    "efecto_explosion": lambda: None
+}
+
+# --------------------------------
+# INICIALIZAR EXPLICACIÓN VISUAL
+# --------------------------------
+
+explicacion_visual = ExplicacionVisual(
+    ollama,
+    jarvis_ui,
+    hablar
+)
+
+# --------------------------------
+# INICIAR JARVIS
+# --------------------------------
 
 threading.Thread(
     target=iniciar_jarvis,
