@@ -97,16 +97,14 @@ def activar_microfono():
 def escuchar_comando(silencioso=False):
     global ultimo_audio, jarvis_hablando, microfono_calibrado, ULTIMA_INTERACCION
 
-    # ⏳ Evitar capturar eco del propio audio
     if not silencioso and time.time() - ultimo_audio < 3.5:
         return ""
 
-    # 🔇 Micrófono apagado
     if not escuchando:
         return ""
 
     with sr.Microphone() as source:
-        # 🔥 Reinicia inactividad AL EMPEZAR a escuchar
+        
         ULTIMA_INTERACCION = time.time()
 
         print("🎙️ Escuchando...")
@@ -124,7 +122,6 @@ def escuchar_comando(silencioso=False):
 
             print(f"Usted dijo: {comando}")
 
-            # 🔥 Reinicia inactividad AL CONFIRMAR voz
             ULTIMA_INTERACCION = time.time()
 
             return comando.lower()
@@ -147,7 +144,6 @@ def ejecutar_comando(comando):
     
     if comando.strip() == "12":
         comando = "tose"
-
 
     if "registrar mi rostro" in comando or "registrar rostro" in comando:
         try:
@@ -178,7 +174,6 @@ def ejecutar_comando(comando):
         configurar_clave(hablar, escuchar_comando)
         return
 
-    # 🎙️ ACTIVAR / DESACTIVAR MICRÓFONO
     if "desactivar microfono" in comando or "desactiva el microfono "in comando:
 
         desactivar_microfono()
@@ -200,15 +195,13 @@ def ejecutar_comando(comando):
         hablar(f"Hoy es {fecha}")
         return
 
-#----- COMANDO PARA SONIDO DE APLAUSOS------    
-        
+#----- COMANDO PARA SONIDO DE APLAUSOS------            
     elif "aplausos" in comando or "aplaude" in comando or "jarvis aplaude" in comando or "aplaude jarvis porfavor" in comando or "porfavor jarvis aplaude" in comando:
         reproducir_aplausos(hablar, jarvis_ui, estado)
         ultimo_audio = estado["ultimo_audio"]
         return
         
-#----- COMANDO PARA SONIDO DE RISAS------  
-        
+#----- COMANDO PARA SONIDO DE RISAS------          
     elif "risas" in comando or "riete" in comando or "jarvis riete" in comando or "riete jarvis" in comando:
         reproducir_risas(hablar, jarvis_ui, estado)
         ultimo_audio = estado["ultimo_audio"]
@@ -279,8 +272,8 @@ def ejecutar_comando(comando):
         os.system("start whatsapp:")
 
         return
+    
 #----LIMPIAR PAPELERA----
-
     elif "vaciar papelera" in comando or "limpiar papelera" in comando:
         hablar("Vaciando la papelera de reciclaje, señor.")
         os.system('PowerShell -Command "Clear-RecycleBin -Force"')
@@ -312,7 +305,6 @@ def ejecutar_comando(comando):
         hablar("Para servirle señor.")
         return
         
-    # 👋 SALIR
     elif "salir" in comando or "cerrar" in comando:
         hablar("Hasta luego señor.")
         os._exit(0)
@@ -375,9 +367,7 @@ def ejecutar_comando(comando):
             comando)
         return
 
-        # --------------------------------
     # EXPLICACIÓN VISUAL AUTOMÁTICA
-    # --------------------------------
 
     elif es_consulta_explicativa(comando):
 
@@ -396,9 +386,7 @@ def ejecutar_comando(comando):
 
         return
 
-    # --------------------------------
     # RESPUESTA NORMAL CON OLLAMA
-    # --------------------------------
 
     else:
 
@@ -489,8 +477,7 @@ async def _hablar(texto):
     
 def iniciar_jarvis():
     cargar_memoria()
-    
-    
+     
     # AUTENTICACION FACIAL Y CLAVE DE VOZ
     rostro_validado = False
 
@@ -643,9 +630,7 @@ estado = {
     "efecto_explosion": lambda: None
 }
 
-# --------------------------------
 # INICIALIZAR EXPLICACIÓN VISUAL
-# --------------------------------
 
 explicacion_visual = ExplicacionVisual(
     ollama,
@@ -653,9 +638,8 @@ explicacion_visual = ExplicacionVisual(
     hablar
 )
 
-# --------------------------------
 # INICIAR JARVIS
-# --------------------------------
+
 
 threading.Thread(
     target=iniciar_jarvis,
