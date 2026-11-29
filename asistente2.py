@@ -22,6 +22,7 @@ from iniciar_whatsapp_server import iniciar_servidor_whatsapp
 from comandos_archivos import procesar_archivo
 from seguridad_asistente import configurar_clave, verificar_clave, cargar_clave
 from explicacion_visual import ExplicacionVisual
+import tkinter as tk
 
 escuchando = True
 microfono_bloqueado = False
@@ -136,6 +137,114 @@ def escuchar_comando(silencioso=False):
             if not silencioso:
                 hablar("Señor, hubo un problema con el reconocimiento.")
             return ""
+        
+
+def solicitar_nombre():
+
+    resultado = {"nombre": None}
+    evento = threading.Event()
+
+    def mostrar_ventana():
+
+        ventana = tk.Toplevel(jarvis_ui.ventana)
+
+        ventana.title("Registro de usuario")
+
+        ancho = 420
+        alto = 250
+
+        ventana.update_idletasks()
+
+        pantalla_ancho = ventana.winfo_screenwidth()
+        pantalla_alto = ventana.winfo_screenheight()
+
+        x = (pantalla_ancho // 2) - (ancho // 2)
+        y = (pantalla_alto // 2) - (alto // 2)
+
+        ventana.geometry(f"{ancho}x{alto}+{x}+{y}")
+
+        ventana.resizable(False, False)
+        ventana.transient(jarvis_ui.ventana)
+        ventana.grab_set()
+
+        tk.Label(
+            ventana,
+            text="Registro facial completado",
+            font=("Arial", 13, "bold")
+        ).pack(pady=(20, 10))
+
+        tk.Label(
+            ventana,
+            text="Ingrese su nombre:"
+        ).pack()
+
+        entrada = tk.Entry(
+            ventana,
+            font=("Arial", 12),
+            width=28
+        )
+        entrada.pack(pady=10)
+
+        mensaje = tk.Label(
+            ventana,
+            text="",
+            fg="red"
+        )
+        mensaje.pack()
+
+        def aceptar():
+
+            nombre = entrada.get().strip()
+
+            if not nombre:
+                mensaje.config(text="Debe ingresar un nombre.")
+                entrada.focus_set()
+                return
+
+            resultado["nombre"] = nombre
+
+            ventana.destroy()
+            evento.set()
+
+        def cancelar():
+
+            ventana.destroy()
+            evento.set()
+
+        tk.Button(
+            ventana,
+            text="ACEPTAR",
+            command=aceptar,
+            font=("Arial", 12, "bold"),
+            width=16,
+            height=2,
+            bg="#0078D7",
+            fg="white",
+            activebackground="#005A9E",
+            activeforeground="white",
+            cursor="hand2",
+            relief="flat",
+            bd=0
+        ).pack(pady=12)
+
+        ventana.protocol(
+            "WM_DELETE_WINDOW",
+            cancelar
+        )
+
+        entrada.bind(
+            "<Return>",
+            lambda event: aceptar()
+        )
+
+        entrada.focus_set()
+
+    jarvis_ui.ventana.after(0, mostrar_ventana)
+
+    evento.wait()
+
+    return resultado["nombre"]
+
     
 def ejecutar_comando(comando):
     global ultimo_audio
@@ -147,7 +256,10 @@ def ejecutar_comando(comando):
 
     if "registrar mi rostro" in comando or "registrar rostro" in comando:
         try:
-            reconocimiento_facial.registrar_rostro(hablar, nombre="Pablo")
+            reconocimiento_facial.registrar_rostro(
+                hablar,
+                solicitar_nombre
+            )
         except Exception as e:
             print("Error en registro facial:", e)
             hablar("No pude completar el registro facial.")
@@ -477,7 +589,7 @@ async def _hablar(texto):
     
 def iniciar_jarvis():
     cargar_memoria()
-     
+    
     # AUTENTICACION FACIAL Y CLAVE DE VOZ
     rostro_validado = False
 
@@ -492,12 +604,13 @@ def iniciar_jarvis():
 
             rostro_validado = reconocimiento_facial.registrar_rostro(
                 hablar,
-                nombre="Pablo"
+                solicitar_nombre
             )
 
         else:
             nombre_reconocido = reconocimiento_facial.reconocer_rostro(hablar)
-            rostro_validado = nombre_reconocido == "Pablo"
+
+            rostro_validado = nombre_reconocido is not None
 
     except Exception as e:
         print("Error en autenticación facial:", e)
@@ -517,6 +630,7 @@ def iniciar_jarvis():
 
     else:
         print("Autenticación facial correcta.")
+
 
 
     hora_actual = datetime.datetime.now().hour
@@ -639,11 +753,12 @@ explicacion_visual = ExplicacionVisual(
 )
 
 # INICIAR JARVIS
-
-
-threading.Thread(
-    target=iniciar_jarvis,
-    daemon=True
-).start()
+jarvis_ui.ventana.after(
+    100,
+    lambda: threading.Thread(
+        target=iniciar_jarvis,
+        daemon=True
+    ).start()
+)
 
 jarvis_ui.ventana.mainloop()

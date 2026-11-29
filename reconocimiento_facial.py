@@ -59,15 +59,15 @@ def _abrir_camara():
 
 
 
-def registrar_rostro(hablar, nombre="Pablo"):
+
+def registrar_rostro(hablar, solicitar_nombre):
     _preparar_carpeta()
 
     if os.path.exists(ARCHIVO_ROSTRO) and os.path.exists(ARCHIVO_NOMBRES):
         hablar("Ya existe un rostro registrado.")
-        return True
+        return False
 
     hablar("Voy a registrar tu rostro. Mira directamente a la cámara.")
-
 
     detector = _detector_rostros()
     cap = _abrir_camara()
@@ -128,16 +128,35 @@ def registrar_rostro(hablar, nombre="Pablo"):
         hablar("No pude registrar suficientes muestras. Intenta de nuevo.")
         return False
 
+    # SOLICITAR NOMBRE DESPUÉS DE CAPTURAR EL ROSTRO
+    hablar("Ahora necesito que escribas tu nombre en la pantalla.")
+
+    nombre = solicitar_nombre()
+
+    if not nombre:
+        hablar("Registro cancelado. No se guardó el rostro.")
+        return False
+
+    # ENTRENAR RECONOCEDOR FACIAL
     reconocedor = cv2.face.LBPHFaceRecognizer_create()
     etiquetas = np.array([1] * len(muestras), dtype=np.int32)
+
     reconocedor.train(muestras, etiquetas)
     reconocedor.write(ARCHIVO_ROSTRO)
 
+    # GUARDAR NOMBRE ASOCIADO AL ROSTRO
     with open(ARCHIVO_NOMBRES, "w", encoding="utf-8") as archivo:
-        json.dump({"1": nombre}, archivo, ensure_ascii=False, indent=4)
+        json.dump(
+            {"1": nombre},
+            archivo,
+            ensure_ascii=False,
+            indent=4
+        )
 
-    hablar("Registro facial completado.")
+    hablar(f"Registro facial completado. Mucho gusto, {nombre}.")
+
     return True
+
 
 
 def reconocer_rostro(hablar):
