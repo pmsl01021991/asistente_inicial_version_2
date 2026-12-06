@@ -128,7 +128,7 @@ def registrar_rostro(hablar, solicitar_nombre):
         hablar("No pude registrar suficientes muestras. Intenta de nuevo.")
         return False
 
-    # SOLICITAR NOMBRE DESPUÉS DE CAPTURAR EL ROSTRO
+    
     hablar("Ahora necesito que escribas tu nombre en la pantalla.")
 
     nombre = solicitar_nombre()
@@ -137,7 +137,7 @@ def registrar_rostro(hablar, solicitar_nombre):
         hablar("Registro cancelado. No se guardó el rostro.")
         return False
 
-    # ENTRENAR RECONOCEDOR FACIAL
+
     reconocedor = cv2.face.LBPHFaceRecognizer_create()
     etiquetas = np.array([1] * len(muestras), dtype=np.int32)
 
