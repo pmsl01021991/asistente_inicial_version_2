@@ -1,9 +1,8 @@
-
 import tkinter as tk
 from PIL import Image, ImageTk, ImageSequence
 import os
 import math
-
+import webbrowser
 
 class InterfazJarvisAnimada:
 
@@ -23,10 +22,6 @@ class InterfazJarvisAnimada:
         self.ventana.configure(bg="black")
 
         self.ventana.update_idletasks()
-
-        # --------------------------------
-        # CONFIGURACIÓN DEL GIF CENTRAL
-        # --------------------------------
 
         self.gif = Image.open(self.recurso("jarvis4.gif"))
 
@@ -238,9 +233,6 @@ class InterfazJarvisAnimada:
                 anchor="s"
             )
 
-            # Mantener referencias para evitar que
-            # Python elimine las imágenes de Tkinter.
-
             self.paneles_imagenes.append(panel)
 
             self.referencias_imagenes.append({
@@ -255,10 +247,137 @@ class InterfazJarvisAnimada:
         except Exception as e:
 
             print("Error mostrando imagen:", e)
+    
+    
+    def mostrar_resultados_objeto(self, nombre, detalles="", enlaces=None, ruta_imagen=None):
+        self.ventana.after(
+            0,
+            lambda: self._mostrar_resultados_objeto(
+                nombre, detalles, enlaces or [], ruta_imagen
+            )
+        )
 
-    # --------------------------------
-    # LIMPIAR IMÁGENES
-    # --------------------------------
+    def _mostrar_resultados_objeto(self, nombre, detalles, enlaces, ruta_imagen):
+        self.limpiar_resultados_objeto()
+
+        panel_izquierdo = tk.Frame(
+            self.ventana,
+            bg="black",
+            highlightbackground="#00d9ff",
+            highlightthickness=1
+        )
+
+        panel_izquierdo.place(
+            x=140,
+            y=350,
+            anchor="center",
+            width=230,
+            height=330
+        )
+
+        tk.Label(
+            panel_izquierdo,
+            text="PRODUCTO IDENTIFICADO",
+            fg="cyan",
+            bg="black",
+            font=("Courier", 10, "bold")
+        ).pack(pady=10)
+
+        if ruta_imagen and os.path.exists(ruta_imagen):
+            try:
+                imagen = Image.open(ruta_imagen).convert("RGB")
+                imagen.thumbnail((190, 160), Image.Resampling.LANCZOS)
+                foto = ImageTk.PhotoImage(imagen)
+
+                etiqueta_imagen = tk.Label(
+                    panel_izquierdo,
+                    image=foto,
+                    bg="black"
+                )
+                etiqueta_imagen.pack(pady=5)
+                self.resultado_imagen = foto
+            except Exception as e:
+                print("Error cargando imagen del producto:", e)
+
+        tk.Label(
+            panel_izquierdo,
+            text=nombre,
+            fg="white",
+            bg="black",
+            font=("Courier", 11, "bold"),
+            wraplength=210,
+            justify="center"
+        ).pack(pady=10)
+
+        panel_derecho = tk.Frame(
+            self.ventana,
+            bg="black",
+            highlightbackground="#00d9ff",
+            highlightthickness=1
+        )
+
+        panel_derecho.place(
+            x=760,
+            y=350,
+            anchor="center",
+            width=230,
+            height=330
+        )
+
+        tk.Label(
+            panel_derecho,
+            text="INFORMACIÓN",
+            fg="cyan",
+            bg="black",
+            font=("Courier", 11, "bold")
+        ).pack(pady=10)
+
+        tk.Label(
+            panel_derecho,
+            text=detalles or "No hay información adicional disponible.",
+            fg="white",
+            bg="black",
+            font=("Courier", 9),
+            wraplength=205,
+            justify="left"
+        ).pack(padx=10, pady=5)
+
+        tk.Label(
+            panel_derecho,
+            text="ENLACES DE COMPRA",
+            fg="cyan",
+            bg="black",
+            font=("Courier", 10, "bold")
+        ).pack(pady=10)
+
+        for titulo, url in enlaces:
+            enlace = tk.Label(
+                panel_derecho,
+                text=titulo,
+                fg="#00d9ff",
+                bg="black",
+                font=("Courier", 9, "underline"),
+                cursor="hand2"
+            )
+            enlace.pack(pady=5)
+            enlace.bind(
+                "<Button-1>",
+                lambda event, direccion=url: webbrowser.open(direccion)
+            )
+
+        self.paneles_resultado = [
+            panel_izquierdo,
+            panel_derecho
+        ]
+
+    def limpiar_resultados_objeto(self):
+        for panel in getattr(self, "paneles_resultado", []):
+            panel.destroy()
+
+        self.paneles_resultado = []
+        self.resultado_imagen = None
+
+
 
     def limpiar_imagenes(self):
 
@@ -272,9 +391,6 @@ class InterfazJarvisAnimada:
 
         self.ventana.after(0, limpiar)
 
-    # --------------------------------
-    # ACTUALIZAR ESTADO
-    # --------------------------------
 
     def actualizar_estado(self, texto):
 
@@ -310,9 +426,6 @@ class InterfazJarvisAnimada:
             )
         )
 
-    # --------------------------------
-    # EFECTO FLASH
-    # --------------------------------
 
     def flash_blanco(self, repeticiones=2, duracion=80):
 
@@ -336,9 +449,6 @@ class InterfazJarvisAnimada:
 
         flash()
 
-    # --------------------------------
-    # EFECTO VIBRACIÓN
-    # --------------------------------
 
     def vibrar(
         self,
@@ -373,10 +483,6 @@ class InterfazJarvisAnimada:
 
         mover()
 
-    # --------------------------------
-    # CENTRAR VENTANA
-    # --------------------------------
-
     def centrar_ventana_en_pantalla(
         self,
         ancho,
@@ -395,10 +501,6 @@ class InterfazJarvisAnimada:
             f"{ancho}x{alto}+{x}+{y}"
         )
 
-
-# --------------------------------
-# EFECTOS EXTERNOS
-# --------------------------------
 
 def efecto_explosion(jarvis_ui):
 

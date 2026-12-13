@@ -14,7 +14,7 @@ import webbrowser
 import urllib.parse
 import time
 from utilidades.recursos import recurso
-from google_busquedas import buscar_en_google_es
+from google_busquedas import buscar_en_google_es, obtener_primer_video_youtube
 from google_busquedas import traducir_y_hablar
 
 
@@ -41,7 +41,6 @@ class ComandosRouter:
         self.solicitar_nombre = solicitar_nombre
         self.cerrar_aplicacion = cerrar_aplicacion
         self.busqueda_pendiente = None
-
 
 
     def ejecutar_comando(self, comando):
@@ -319,6 +318,27 @@ class ComandosRouter:
             )
 
             return
+        
+        elif any(frase in comando for frase in (
+            "identifica lo que te muestro",
+            "identifica este objeto",
+            "que objeto es este",
+            "reconoce este objeto",
+            "identifica esto"
+        )):
+            resultado = comandos_camara.identificar_objeto(self.hablar)
+
+            if resultado:
+                self.jarvis_ui.mostrar_resultados_objeto(
+                    nombre=resultado["nombre"],
+                    detalles=resultado["detalles"],
+                    enlaces=resultado["enlaces"],
+                    ruta_imagen=resultado["ruta_imagen"]
+                )
+
+            return
+
+
 
         elif ( "jarvis vision" in comando or "jarvis visión" in comando):
         
@@ -444,6 +464,30 @@ class ComandosRouter:
                 self.hablar("No escuché lo que quería buscar, señor.")
 
             self.busqueda_pendiente = None
+            return
+        
+        if comando.startswith(("reproducir en youtube", "abrir youtube")):
+            consulta = comando
+
+            for prefijo in ("reproducir en youtube", "abrir youtube"):
+                if consulta.startswith(prefijo):
+                    consulta = consulta[len(prefijo):].strip()
+                    break
+
+            if not consulta:
+                self.hablar("¿Qué video desea reproducir, señor?")
+                return
+
+            self.hablar(f"Buscando el video {consulta}, señor.")
+
+            enlace = obtener_primer_video_youtube(consulta)
+
+            if enlace:
+                webbrowser.open(enlace)
+                self.hablar("Reproduciendo el video, señor.")
+            else:
+                self.hablar("No encontré ese video, señor.")
+
             return        
         
         prefijos_google = (

@@ -1,5 +1,6 @@
 import cv2
 import time
+import os
 
 modo_camara_activo = False
 
@@ -283,4 +284,142 @@ def grabar_video(hablar, duracion=20):
     hablar("Grabación finalizada señor")
 
     return nombre
+
+
+
+_modelo_identificacion = None
+
+def identificar_objeto(hablar):
+    global _modelo_identificacion
+
+    if modo_camara_activo:
+        hablar("Primero debe detener el modo visión, señor.")
+        return None
+
+    try:
+        from ultralytics import YOLO
+        import urllib.parse
+
+        if _modelo_identificacion is None:
+            _modelo_identificacion = YOLO("yolov8s.pt")
+
+        hablar("Muéstreme el objeto frente a la cámara, señor.")
+
+        cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
+
+        if not cap.isOpened():
+            hablar("No pude abrir la cámara, señor.")
+            return None
+
+        frame = None
+
+        for _ in range(20):
+            ret, imagen = cap.read()
+            if ret:
+                frame = imagen
+            time.sleep(0.05)
+
+        cap.release()
+
+        if frame is None:
+            hablar("No pude capturar la imagen, señor.")
+            return None
+
+        resultados = _modelo_identificacion(frame, verbose=False)
+
+        if not resultados or resultados[0].boxes is None:
+            hablar("No pude reconocer el objeto, señor.")
+            return None
+
+        detecciones_validas = [
+            caja for caja in resultados[0].boxes
+            if float(caja.conf[0]) >= 0.35
+        ]
+
+        if not detecciones_validas:
+            hablar("No pude reconocer el objeto. Intente acercarlo a la cámara.")
+            return None
+
+        mejor_deteccion = max(
+            detecciones_validas,
+            key=lambda caja: float(caja.conf[0])
+        )
+
+        nombre_original = _modelo_identificacion.names[
+            int(mejor_deteccion.cls[0])
+        ]
+
+        traducciones = {
+            "cell phone": "teléfono celular",
+            "laptop": "computadora portátil",
+            "mouse": "ratón de computadora",
+            "keyboard": "teclado",
+            "remote": "control remoto",
+            "tv": "televisor",
+            "bottle": "botella",
+            "cup": "taza",
+            "book": "libro",
+            "clock": "reloj",
+            "scissors": "tijeras",
+            "backpack": "mochila",
+            "handbag": "bolso",
+            "suitcase": "maleta",
+            "chair": "silla",
+            "couch": "sofá",
+            "car": "automóvil",
+            "bicycle": "bicicleta",
+            "motorcycle": "motocicleta",
+            "person": "persona",
+            "dog": "perro",
+            "cat": "gato",
+            "sports ball": "pelota",
+            "banana": "plátano",
+            "apple": "manzana"
+        }
+
+        nombre = traducciones.get(
+            nombre_original,
+            nombre_original.replace("_", " ")
+        )
+
+        ruta_imagen = os.path.abspath("objeto_identificado.jpg")
+        imagen_anotada = resultados[0].plot()
+        cv2.imwrite(ruta_imagen, imagen_anotada)
+
+        consulta = urllib.parse.quote_plus(nombre)
+
+        enlaces = [
+            (
+                "Buscar en Mercado Libre",
+                f"https://listado.mercadolibre.com.pe/{consulta}"
+            ),
+            (
+                "Buscar en Google Shopping",
+                f"https://www.google.com/search?tbm=shop&q={consulta}"
+            ),
+            (
+                "Buscar información",
+                f"https://www.google.com/search?q={consulta}+caracteristicas"
+            )
+        ]
+
+        confianza = round(float(mejor_deteccion.conf[0]) * 100, 1)
+
+        hablar(f"He identificado un objeto: {nombre}, señor.")
+
+        return {
+            "nombre": nombre,
+            "nombre_original": nombre_original,
+            "confianza": confianza,
+            "ruta_imagen": ruta_imagen,
+            "detalles": f"Categoría identificada: {nombre}. Confianza: {confianza}%. Marca y modelo no confirmados.",
+            "enlaces": enlaces
+        }
+
+    except Exception as e:
+        print("Error identificando objeto:", e)
+        hablar("Tuve un problema al identificar el objeto, señor.")
+        return None
+
+
     
