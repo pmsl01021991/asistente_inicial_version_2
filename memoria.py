@@ -1,18 +1,22 @@
+
 import json
 import os
 import sys
-from cryptography.fernet import Fernet
+import re
 import unicodedata
 
-# --------------------------
-# Carpeta donde guardar memoria
-# --------------------------
+from cryptography.fernet import Fernet
+
+
+# ==========================================
+# CARPETA DONDE GUARDAR MEMORIA
+# ==========================================
+
 if getattr(sys, "frozen", False):
-    # Ejecutándose como .exe
     BASE_DIR = os.path.dirname(sys.executable)
 else:
-    # Ejecutándose como .py
     BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
 
 historial_conversacion = []
 memoria = {}
@@ -20,137 +24,287 @@ memoria = {}
 ARCHIVO_MEMORIA = os.path.join(BASE_DIR, "memoria_jarvis.json")
 ARCHIVO_LLAVE = os.path.join(BASE_DIR, "clave_secreta.key")
 
+
 print("BASE_DIR:", BASE_DIR)
 print("ARCHIVO_MEMORIA:", ARCHIVO_MEMORIA)
 print("ARCHIVO_LLAVE:", ARCHIVO_LLAVE)
 
-# --------------------------
-# 🔐 GENERAR O CARGAR LLAVE
-# --------------------------
+
+# ==========================================
+# NORMALIZAR TEXTO
+# ==========================================
+
+def normalizar_texto(texto):
+
+    texto = texto.lower()
+
+    return "".join(
+        caracter
+        for caracter in unicodedata.normalize("NFD", texto)
+        if unicodedata.category(caracter) != "Mn"
+    )
+
+
+# ==========================================
+# GENERAR O CARGAR LLAVE
+# ==========================================
+
 def cargar_o_crear_llave():
+
     if os.path.exists(ARCHIVO_LLAVE):
-        with open(ARCHIVO_LLAVE, "rb") as f:
-            return Fernet(f.read())
-    else:
-        key = Fernet.generate_key()
-        with open(ARCHIVO_LLAVE, "wb") as f:
-            f.write(key)
-        return Fernet(key)
+
+        with open(ARCHIVO_LLAVE, "rb") as archivo:
+            llave = archivo.read()
+
+        return Fernet(llave)
+
+    llave = Fernet.generate_key()
+
+    with open(ARCHIVO_LLAVE, "wb") as archivo:
+        archivo.write(llave)
+
+    return Fernet(llave)
+
 
 fernet = cargar_o_crear_llave()
-            
-# --------------------------
-# 🔐 GUARDAR MEMORIA ENCRIPTADA
-# --------------------------
+
+
+# ==========================================
+# GUARDAR MEMORIA ENCRIPTADA
+# ==========================================
+
 def guardar_memoria():
+
     print("Guardando memoria en:", ARCHIVO_MEMORIA)
-    data = {
+
+    datos = {
         "memoria": memoria,
         "historial": historial_conversacion[-25:]
     }
 
-    texto = json.dumps(data, ensure_ascii=False).encode()
+    texto = json.dumps(
+        datos,
+        ensure_ascii=False
+    ).encode("utf-8")
+
     texto_encriptado = fernet.encrypt(texto)
 
-    with open(ARCHIVO_MEMORIA, "wb") as f:
-        f.write(texto_encriptado)
+    archivo_temporal = ARCHIVO_MEMORIA + ".tmp"
 
-    print("🧠 Memoria guardada y encriptada correctamente.")
+    with open(archivo_temporal, "wb") as archivo:
+        archivo.write(texto_encriptado)
 
-# --------------------------
-# 🔐 CARGAR MEMORIA ENCRIPTADA
-# --------------------------
+    os.replace(archivo_temporal, ARCHIVO_MEMORIA)
+
+    print("Memoria guardada y encriptada correctamente.")
+
+
+# ==========================================
+# CARGAR MEMORIA ENCRIPTADA
+# ==========================================
+
 def cargar_memoria():
-    print("Cargando memoria desde:", ARCHIVO_MEMORIA)
+
     global memoria, historial_conversacion
 
+    print("Cargando memoria desde:", ARCHIVO_MEMORIA)
+
     if not os.path.exists(ARCHIVO_MEMORIA):
-        print("🧠 No hay memoria previa.")
+
+        print("No hay memoria previa.")
         return
 
     try:
-        with open(ARCHIVO_MEMORIA, "rb") as f:
-            texto_encriptado = f.read()
+
+        with open(ARCHIVO_MEMORIA, "rb") as archivo:
+            texto_encriptado = archivo.read()
 
         texto = fernet.decrypt(texto_encriptado)
-        data = json.loads(texto.decode())
+
+        datos = json.loads(texto.decode("utf-8"))
 
         memoria.clear()
-        memoria.update(data.get("memoria", {}))
+        memoria.update(datos.get("memoria", {}))
 
         historial_conversacion.clear()
-        historial_conversacion.extend(data.get("historial", []))
+        historial_conversacion.extend(
+            datos.get("historial", [])
+        )
 
-        print("🧠 Memoria cargada:", memoria)
+        print("Memoria cargada correctamente.")
 
     except Exception as e:
-        print("⚠️ Error cargando memoria:", e)
+
+        print("Error cargando memoria:", e)
+
         memoria.clear()
         historial_conversacion.clear()
-        
+
+
+# ==========================================
+# ANALIZAR Y GUARDAR INFORMACIÓN
+# ==========================================
+
 def analizar_y_guardar_info(texto):
-    global memoria
 
-    texto_original = texto.lower()
+    if not isinstance(texto, str) or not texto.strip():
+        return
 
-    texto_normalizado = ''.join(
-        c for c in unicodedata.normalize('NFD', texto_original)
-        if unicodedata.category(c) != 'Mn'
-    )
-    
-        # Guardar memoria solamente con el comando "guarda:"
+    texto_original = texto.strip()
+    texto_normalizado = normalizar_texto(texto_original)
+
+    cambios = False
+
+    # --------------------------------------
+    # GUARDAR NOTAS CON "GUARDA:"
+    # --------------------------------------
+
     if texto_normalizado.startswith("guarda:"):
+
         contenido = texto_original.split(":", 1)[1].strip()
 
         if contenido:
+
             memoria.setdefault("notas", []).append(contenido)
-            guardar_memoria()
-            print("🧠 Información guardada:", contenido)
+
+            print("Información guardada:", contenido)
 
         return
 
-    # Nombre del usuario
-    if "mi nombre es" in texto_normalizado:
-        memoria["nombre_usuario"] = texto_original.split("mi nombre es", 1)[1].strip()
+    # --------------------------------------
+    # NOMBRE DEL USUARIO
+    # --------------------------------------
 
-    # Nombres de familiares
-    if "mi mama se llama" in texto_normalizado:
-        memoria["nombre_mama"] = texto_original.split("se llama", 1)[1].strip()
+    coincidencia = re.search(
+        r"mi nombre es\s+(.+)",
+        texto_original,
+        re.IGNORECASE
+    )
 
-    if "mi papa se llama" in texto_normalizado:
-        memoria["nombre_papa"] = texto_original.split("se llama", 1)[1].strip()
+    if coincidencia:
 
-    if "mi hermano se llama" in texto_normalizado:
-        memoria["nombre_hermano"] = texto_original.split("se llama", 1)[1].strip()
+        memoria["nombre_usuario"] = coincidencia.group(1).strip()
+        cambios = True
 
-    if "mi hermana se llama" in texto_normalizado:
-        memoria["nombre_hermana"] = texto_original.split("se llama", 1)[1].strip()
+    # --------------------------------------
+    # FAMILIARES
+    # --------------------------------------
 
-    # Edad del usuario
-    if "tengo" in texto_normalizado and "anos" in texto_normalizado:
-        try:
-            edad = next(int(s) for s in texto_normalizado.split() if s.isdigit())
-            memoria["edad"] = edad
-        except StopIteration:
-            pass
+    familiares = {
+        "mama": "nombre_mama",
+        "papá": "nombre_papa",
+        "papa": "nombre_papa",
+        "hermano": "nombre_hermano",
+        "hermana": "nombre_hermana"
+    }
 
-    # Guardar cumpleaños
-    if "mi cumpleanos es" in texto_normalizado:
-        memoria["cumpleaños"] = texto_original.split("mi cumpleaños es", 1)[1].strip()
+    for termino, clave in familiares.items():
 
-    # Guardar actividades
-    if "recuerdame" in texto_normalizado or "recordarme" in texto_normalizado:
-        if "que" in texto_normalizado:
-            actividad = texto_original.split("que", 1)[1].strip()
-            memoria.setdefault("actividades", []).append(actividad)
+        patron = rf"mi {re.escape(termino)} se llama\s+(.+)"
 
-    # Guardar correos
-    if "mi correo es" in texto_normalizado:
-        correo = texto_original.replace("mi correo es", "").strip()
-        memoria["correo"] = correo
+        coincidencia = re.search(
+            patron,
+            texto_original,
+            re.IGNORECASE
+        )
 
-    # Guardar contraseñas ENCRIPTADAS
-    if "mi contrasena es" in texto_normalizado or "mi clave es" in texto_normalizado:
-        clave = texto_original.split("es", 1)[1].strip()
-        memoria["password"] = clave # se encripta automáticamente al guardar
-  
+        if coincidencia:
+
+            memoria[clave] = coincidencia.group(1).strip()
+            cambios = True
+            break
+
+    # --------------------------------------
+    # EDAD
+    # --------------------------------------
+
+    if "tengo" in texto_normalizado:
+
+        coincidencia = re.search(
+            r"tengo\s+(\d+)\s+(?:anos|años)",
+            texto_normalizado
+        )
+
+        if coincidencia:
+
+            memoria["edad"] = int(coincidencia.group(1))
+            cambios = True
+
+    # --------------------------------------
+    # CUMPLEAÑOS
+    # --------------------------------------
+
+    coincidencia = re.search(
+        r"mi cumple(?:anos|años) es\s+(.+)",
+        texto_original,
+        re.IGNORECASE
+    )
+
+    if coincidencia:
+
+        memoria["cumpleaños"] = coincidencia.group(1).strip()
+        cambios = True
+
+    # --------------------------------------
+    # ACTIVIDADES Y RECORDATORIOS
+    # --------------------------------------
+
+    if (
+        "recuerdame" in texto_normalizado
+        or "recordarme" in texto_normalizado
+    ):
+
+        coincidencia = re.search(
+            r"(?:recuérdame|recuerdame|recordarme)\s+(?:que\s+)?(.+)",
+            texto_original,
+            re.IGNORECASE
+        )
+
+        if coincidencia:
+
+            actividad = coincidencia.group(1).strip()
+
+            if actividad:
+
+                memoria.setdefault("actividades", []).append(
+                    actividad
+                )
+
+                cambios = True
+
+    # --------------------------------------
+    # CORREO ELECTRÓNICO
+    # --------------------------------------
+
+    coincidencia = re.search(
+        r"mi correo es\s+(.+)",
+        texto_original,
+        re.IGNORECASE
+    )
+
+    if coincidencia:
+
+        memoria["correo"] = coincidencia.group(1).strip()
+        cambios = True
+
+    # --------------------------------------
+    # CONTRASEÑAS
+    # --------------------------------------
+
+    if (
+        "mi contrasena es" in texto_normalizado
+        or "mi clave es" in texto_normalizado
+    ):
+
+        print(
+            "Por seguridad, JARVIS no almacena "
+            "contraseñas personales en su memoria."
+        )
+
+    # --------------------------------------
+    # GUARDAR CAMBIOS
+    # --------------------------------------
+
+    if cambios:
+
+        print("Nueva información detectada en la memoria.")

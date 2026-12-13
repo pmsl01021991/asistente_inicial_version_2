@@ -1,5 +1,6 @@
 
 import threading
+
 from buscador_imagenes import buscar_y_descargar_imagen
 
 
@@ -19,6 +20,23 @@ class ExplicacionVisual:
         self.hilo = None
 
     # --------------------------------
+    # ACTUALIZAR INTERFAZ
+    # --------------------------------
+
+    def actualizar_interfaz(self, funcion, *args, **kwargs):
+
+        try:
+
+            self.jarvis_ui.ventana.after(
+                0,
+                lambda: funcion(*args, **kwargs)
+            )
+
+        except Exception as e:
+
+            print("Error actualizando interfaz:", e)
+
+    # --------------------------------
     # INICIAR EXPLICACIÓN
     # --------------------------------
 
@@ -27,7 +45,11 @@ class ExplicacionVisual:
         with self.bloqueo_estado:
 
             if self.ejecutando:
-                print("Ya existe una explicación en ejecución.")
+
+                print(
+                    "Ya existe una explicación en ejecución."
+                )
+
                 return False
 
             self.ejecutando = True
@@ -50,34 +72,36 @@ class ExplicacionVisual:
 
         try:
 
-            self.jarvis_ui.actualizar_estado(
+            self.actualizar_interfaz(
+                self.jarvis_ui.actualizar_estado,
                 "Preparando explicación..."
             )
 
-            # 1. Solicitar etapas a Ollama
+            # 1. SOLICITAR ETAPAS A OLLAMA
 
             etapas = self.ollama.preguntar_por_etapas(
                 pregunta
             )
 
-            total = len(etapas)
+            if not isinstance(etapas, list) or len(etapas) != 4:
 
-            if not total:
                 raise ValueError(
-                    "Ollama no generó etapas."
+                    "Ollama no generó exactamente cuatro etapas."
                 )
+
+            total = len(etapas)
 
             print(
                 f"Jarvis preparó {total} etapas."
             )
 
-            # Limpiar imágenes de una explicación anterior.
-            # Las nuevas permanecerán visibles durante
-            # toda esta explicación.
+            # 2. LIMPIAR IMÁGENES ANTERIORES
 
-            self.jarvis_ui.limpiar_imagenes()
+            self.actualizar_interfaz(
+                self.jarvis_ui.limpiar_imagenes
+            )
 
-            # 2. Recorrer las etapas
+            # 3. RECORRER ETAPAS
 
             for indice, etapa in enumerate(etapas):
 
@@ -89,22 +113,24 @@ class ExplicacionVisual:
                 print(f"ETAPA {indice + 1}: {titulo}")
                 print("------------------------")
 
-                self.jarvis_ui.actualizar_estado(
+                self.actualizar_interfaz(
+                    self.jarvis_ui.actualizar_estado,
                     f"Etapa {indice + 1}/{total}: {titulo}"
                 )
 
-                # 3. Buscar imagen en Internet
+                # BUSCAR IMAGEN
 
                 resultado = buscar_y_descargar_imagen(
                     busqueda,
                     f"explicacion_etapa_{indice + 1}"
                 )
 
-                # 4. Mostrar imagen si se encontró
+                # MOSTRAR IMAGEN
 
                 if resultado:
 
-                    self.jarvis_ui.mostrar_imagen_etapa(
+                    self.actualizar_interfaz(
+                        self.jarvis_ui.mostrar_imagen_etapa,
                         ruta=resultado["ruta"],
                         titulo=titulo,
                         fuente=resultado["fuente"],
@@ -120,9 +146,10 @@ class ExplicacionVisual:
                         titulo
                     )
 
-                # 5. Narrar la etapa correspondiente
+                # NARRAR ETAPA
 
-                self.jarvis_ui.actualizar_estado(
+                self.actualizar_interfaz(
+                    self.jarvis_ui.actualizar_estado,
                     f"Jarvis explicando: {titulo}"
                 )
 
@@ -133,9 +160,10 @@ class ExplicacionVisual:
                         mostrar=False
                     )
 
-            # 6. Finalizar explicación
+            # 4. FINALIZAR
 
-            self.jarvis_ui.actualizar_estado(
+            self.actualizar_interfaz(
+                self.jarvis_ui.actualizar_estado,
                 "Explicación finalizada. Esperando comando..."
             )
 
@@ -148,7 +176,8 @@ class ExplicacionVisual:
                 e
             )
 
-            self.jarvis_ui.actualizar_estado(
+            self.actualizar_interfaz(
+                self.jarvis_ui.actualizar_estado,
                 "No se pudo completar la explicación."
             )
 

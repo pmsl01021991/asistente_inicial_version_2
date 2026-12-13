@@ -1,8 +1,11 @@
-import pygame
+
+import os
 import threading
 import time
+import pygame
 
-pygame.mixer.init()
+from voz.voz_manager import voz_manager
+
 
 _lock = threading.RLock()
 
@@ -13,7 +16,7 @@ _pausado = False
 
 
 def esta_hablando():
-    return _hablando
+    return _hablando or voz_manager.esta_hablando()
 
 
 def esta_pausado():
@@ -21,36 +24,43 @@ def esta_pausado():
 
 
 def detener():
+
     global _detener
 
     _detener = True
 
     try:
         pygame.mixer.music.stop()
-    except:
+    except Exception:
         pass
 
 
 def pausar():
+
     global _pausado
 
     if _hablando:
+
         try:
             pygame.mixer.music.pause()
             _pausado = True
-        except:
-            pass
+
+        except Exception as e:
+            print("Error al pausar audio:", e)
 
 
 def reanudar():
+
     global _pausado
 
     if _pausado:
+
         try:
             pygame.mixer.music.unpause()
             _pausado = False
-        except:
-            pass
+
+        except Exception as e:
+            print("Error al reanudar audio:", e)
 
 
 def reproducir(ruta_audio):
@@ -59,6 +69,10 @@ def reproducir(ruta_audio):
     global _detener
     global _pausado
 
+    if not os.path.exists(ruta_audio):
+        print("No existe el archivo de audio:", ruta_audio)
+        return
+
     with _lock:
 
         _detener = False
@@ -66,6 +80,14 @@ def reproducir(ruta_audio):
         _hablando = True
 
         try:
+
+            # Esperar a que JARVIS termine de hablar.
+            while voz_manager.esta_hablando():
+
+                if _detener:
+                    return
+
+                time.sleep(0.05)
 
             pygame.mixer.music.load(ruta_audio)
             pygame.mixer.music.play()
@@ -85,11 +107,20 @@ def reproducir(ruta_audio):
 
                 time.sleep(0.02)
 
+        except Exception as e:
+
+            print("Error al reproducir audio:", e)
+
         finally:
 
             _hablando = False
             _detener = False
             _pausado = False
+
+            try:
+                pygame.mixer.music.unload()
+            except Exception:
+                pass
 
 
 def reproducir_async(ruta_audio):
