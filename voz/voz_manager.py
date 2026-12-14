@@ -5,7 +5,7 @@ import threading
 import tempfile
 import pygame
 import edge_tts
-
+import json
 
 class VozManager:
 
@@ -13,6 +13,38 @@ class VozManager:
 
         self.jarvis_hablando = False
         self.ultimo_audio = 0
+        self.voces_espanol = {
+            "Perú - Camila (Mujer)": "es-PE-CamilaNeural",
+            "Perú - Alex (Hombre)": "es-PE-AlexNeural",
+            "México - Dalia (Mujer)": "es-MX-DaliaNeural",
+            "México - Jorge (Hombre)": "es-MX-JorgeNeural",
+            "España - Elvira (Mujer)": "es-ES-ElviraNeural",
+            "España - Álvaro (Hombre)": "es-ES-AlvaroNeural",
+            "Argentina - Elena": "es-AR-ElenaNeural",
+            "Colombia - Salomé (Mujer)": "es-CO-SalomeNeural",
+            "Chile - Catalina (Mujer)": "es-CL-CatalinaNeural",
+            "Chile - Lorenzo (Hombre)": "es-CL-LorenzoNeural",
+            "Francia - Denise (Mujer)": "fr-FR-DeniseNeural",
+            "Japón - Nanami (Mujer)": "ja-JP-NanamiNeural",
+            "Guatemala - Andres": "es-GT-AndresNeural"
+        }
+
+        self.voz_predeterminada = "es-PE-CamilaNeural"
+
+        carpeta_config = os.path.join(
+            os.getenv("APPDATA", os.path.expanduser("~")),
+            "Jarvis"
+        )
+
+        os.makedirs(carpeta_config, exist_ok=True)
+
+        self.archivo_config = os.path.join(
+            carpeta_config,
+            "config_voz.json"
+        )
+
+        self.voz_seleccionada = self.voz_predeterminada
+        self.cargar_voz()
 
         self.bloqueo_reproduccion = threading.RLock()
 
@@ -30,12 +62,48 @@ class VozManager:
         except Exception as e:
 
             print("Error al inicializar el audio:", e)
+            
+    def cargar_voz(self):
+        try:
+            if os.path.exists(self.archivo_config):
+                with open(self.archivo_config, "r", encoding="utf-8") as archivo:
+                    configuracion = json.load(archivo)
+
+                voz = configuracion.get("voz")
+
+                if voz in self.voces_espanol.values():
+                    self.voz_seleccionada = voz
+                    
+
+        except Exception as e:
+            print("Error cargando configuración de voz:", e)
+
+
+    def cambiar_voz(self, voz):
+        if voz not in self.voces_espanol.values():
+            return False
+
+        self.voz_seleccionada = voz
+
+        try:
+            with open(self.archivo_config, "w", encoding="utf-8") as archivo:
+                json.dump({"voz": voz}, archivo, ensure_ascii=False, indent=4)
+            return True
+
+        except Exception as e:
+            print("Error guardando configuración de voz:", e)
+            return False
+
+
+    def obtener_voces_espanol(self):
+
+        return self.voces_espanol
 
     def esta_hablando(self):
 
         return self.jarvis_hablando
 
-    def hablar(self, texto, mostrar=False, lang="es"):
+    def hablar(self, texto, mostrar=False, lang=None):
 
         if not texto or not texto.strip():
             return
@@ -64,7 +132,7 @@ class VozManager:
                 self.jarvis_hablando = False
                 self.ultimo_audio = time.time()
 
-    async def _hablar(self, texto, lang="es"):
+    async def _hablar(self, texto, lang=None):
 
         archivo = None
 
@@ -78,7 +146,6 @@ class VozManager:
             os.close(descriptor)
 
             voces = {
-                "es": "es-PE-CamilaNeural",
                 "en": "en-US-AriaNeural",
                 "fr": "fr-FR-DeniseNeural",
                 "de": "de-DE-KatjaNeural",
@@ -88,10 +155,11 @@ class VozManager:
                 "ja": "ja-JP-NanamiNeural",
                 "ko": "ko-KR-SunHiNeural",
                 "zh-CN": "zh-CN-XiaoxiaoNeural",
-                "ar": "ar-SA-ZariyahNeural"
+                "ar": "es-AR-ElenaNeural",
+                "gt":"es-GT-AndresNeural"
             }
 
-            voz = voces.get(lang, "es-PE-CamilaNeural")
+            voz = self.voz_seleccionada if lang is None else voces.get(lang, self.voz_seleccionada)
 
             communicate = edge_tts.Communicate(
                 text=texto,
@@ -135,7 +203,7 @@ class VozManager:
 voz_manager = VozManager()
 
 
-def hablar(texto, mostrar=False, lang="es"):
+def hablar(texto, mostrar=False, lang=None):
     voz_manager.hablar(texto, mostrar, lang)
 
 

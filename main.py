@@ -25,7 +25,7 @@ explicacion_visual = None
 estado = {}
 aplicacion_activa = True
 
-def hablar(texto, mostrar=False, lang="es"):
+def hablar(texto, mostrar=False, lang=None):
     global estado
     estado["jarvis_hablando"] = True
 
@@ -242,6 +242,7 @@ def main():
     global estado
 
     cargar_memoria()
+    print("MEMORIA CARGADA:", memoria)
 
     if not iniciar_servidor_whatsapp():
 
@@ -251,6 +252,7 @@ def main():
 
 
     jarvis_ui = InterfazJarvisAnimada(recurso)
+    jarvis_ui.configurar_selector_voz(voz_manager)
 
     estado = {
         "recurso": recurso,

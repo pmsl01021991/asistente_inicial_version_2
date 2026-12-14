@@ -1,16 +1,10 @@
-
 import json
 import os
 import sys
 import re
 import unicodedata
-
 from cryptography.fernet import Fernet
 
-
-# ==========================================
-# CARPETA DONDE GUARDAR MEMORIA
-# ==========================================
 
 if getattr(sys, "frozen", False):
     BASE_DIR = os.path.dirname(sys.executable)
@@ -30,10 +24,6 @@ print("ARCHIVO_MEMORIA:", ARCHIVO_MEMORIA)
 print("ARCHIVO_LLAVE:", ARCHIVO_LLAVE)
 
 
-# ==========================================
-# NORMALIZAR TEXTO
-# ==========================================
-
 def normalizar_texto(texto):
 
     texto = texto.lower()
@@ -44,10 +34,6 @@ def normalizar_texto(texto):
         if unicodedata.category(caracter) != "Mn"
     )
 
-
-# ==========================================
-# GENERAR O CARGAR LLAVE
-# ==========================================
 
 def cargar_o_crear_llave():
 
@@ -69,13 +55,7 @@ def cargar_o_crear_llave():
 fernet = cargar_o_crear_llave()
 
 
-# ==========================================
-# GUARDAR MEMORIA ENCRIPTADA
-# ==========================================
-
 def guardar_memoria():
-
-    print("Guardando memoria en:", ARCHIVO_MEMORIA)
 
     datos = {
         "memoria": memoria,
@@ -98,10 +78,6 @@ def guardar_memoria():
 
     print("Memoria guardada y encriptada correctamente.")
 
-
-# ==========================================
-# CARGAR MEMORIA ENCRIPTADA
-# ==========================================
 
 def cargar_memoria():
 
@@ -141,10 +117,6 @@ def cargar_memoria():
         historial_conversacion.clear()
 
 
-# ==========================================
-# ANALIZAR Y GUARDAR INFORMACIÓN
-# ==========================================
-
 def analizar_y_guardar_info(texto):
 
     if not isinstance(texto, str) or not texto.strip():
@@ -155,68 +127,36 @@ def analizar_y_guardar_info(texto):
 
     cambios = False
 
-    # --------------------------------------
-    # GUARDAR NOTAS CON "GUARDA:"
-    # --------------------------------------
-
-    if texto_normalizado.startswith("guarda:"):
-
-        contenido = texto_original.split(":", 1)[1].strip()
-
-        if contenido:
-
-            memoria.setdefault("notas", []).append(contenido)
-
-            print("Información guardada:", contenido)
-
-        return
-
-    # --------------------------------------
-    # NOMBRE DEL USUARIO
-    # --------------------------------------
-
-    coincidencia = re.search(
-        r"mi nombre es\s+(.+)",
-        texto_original,
-        re.IGNORECASE
+    patrones_notas = (
+        r"^guarda\s+que\s+(.+)",
+        r"^recuerda\s+que\s+(.+)",
+        r"^recuerdame\s+que\s+(.+)",
+        r"^guarda:\s*(.+)"
     )
 
-    if coincidencia:
-
-        memoria["nombre_usuario"] = coincidencia.group(1).strip()
-        cambios = True
-
-    # --------------------------------------
-    # FAMILIARES
-    # --------------------------------------
-
-    familiares = {
-        "mama": "nombre_mama",
-        "papá": "nombre_papa",
-        "papa": "nombre_papa",
-        "hermano": "nombre_hermano",
-        "hermana": "nombre_hermana"
-    }
-
-    for termino, clave in familiares.items():
-
-        patron = rf"mi {re.escape(termino)} se llama\s+(.+)"
+    for patron in patrones_notas:
 
         coincidencia = re.search(
             patron,
-            texto_original,
+            texto_normalizado,
             re.IGNORECASE
         )
 
         if coincidencia:
 
-            memoria[clave] = coincidencia.group(1).strip()
-            cambios = True
-            break
+            contenido = texto_original[
+                coincidencia.start(1):coincidencia.end(1)
+            ].strip()
 
-    # --------------------------------------
-    # EDAD
-    # --------------------------------------
+            if contenido:
+
+                memoria.setdefault("notas", [])
+
+                if contenido not in memoria["notas"]:
+                    memoria["notas"].append(contenido)
+                    cambios = True
+
+            break
 
     if "tengo" in texto_normalizado:
 
@@ -230,9 +170,6 @@ def analizar_y_guardar_info(texto):
             memoria["edad"] = int(coincidencia.group(1))
             cambios = True
 
-    # --------------------------------------
-    # CUMPLEAÑOS
-    # --------------------------------------
 
     coincidencia = re.search(
         r"mi cumple(?:anos|años) es\s+(.+)",
@@ -244,10 +181,6 @@ def analizar_y_guardar_info(texto):
 
         memoria["cumpleaños"] = coincidencia.group(1).strip()
         cambios = True
-
-    # --------------------------------------
-    # ACTIVIDADES Y RECORDATORIOS
-    # --------------------------------------
 
     if (
         "recuerdame" in texto_normalizado
@@ -271,10 +204,6 @@ def analizar_y_guardar_info(texto):
                 )
 
                 cambios = True
-
-    # --------------------------------------
-    # CORREO ELECTRÓNICO
-    # --------------------------------------
 
     coincidencia = re.search(
         r"mi correo es\s+(.+)",
@@ -301,10 +230,6 @@ def analizar_y_guardar_info(texto):
             "contraseñas personales en su memoria."
         )
 
-    # --------------------------------------
-    # GUARDAR CAMBIOS
-    # --------------------------------------
-
     if cambios:
-
         print("Nueva información detectada en la memoria.")
+        guardar_memoria()

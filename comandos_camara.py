@@ -334,6 +334,7 @@ def identificar_objeto(hablar):
         detecciones_validas = [
             caja for caja in resultados[0].boxes
             if float(caja.conf[0]) >= 0.35
+            and _modelo_identificacion.names[int(caja.cls[0])] != "person"
         ]
 
         if not detecciones_validas:
@@ -420,6 +421,72 @@ def identificar_objeto(hablar):
         print("Error identificando objeto:", e)
         hablar("Tuve un problema al identificar el objeto, señor.")
         return None
+    
+
+def capturar_varias_fotos(hablar):
+    if modo_camara_activo:
+        hablar("Primero debe detener el modo visión, señor.")
+        return None
+
+    cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
+
+    if not cap.isOpened():
+        hablar("No pude abrir la cámara, señor.")
+        return None
+
+    capturas = [
+        ("frontal", "Muestre la parte frontal del producto."),
+        ("trasera", "Ahora muestre la parte trasera del producto."),
+        ("etiqueta", "Muestre el logotipo o la etiqueta del producto.")
+    ]
+
+    rutas = []
+
+    try:
+        for nombre, mensaje in capturas:
+            hablar(mensaje)
+
+            inicio = time.time()
+            frame = None
+
+            while time.time() - inicio < 5:
+                ret, imagen = cap.read()
+
+                if ret:
+                    frame = imagen
+                    cv2.imshow("JARVIS - Reconocimiento de producto", frame)
+
+                if cv2.waitKey(1) & 0xFF == ord("q"):
+                    hablar("Captura cancelada, señor.")
+                    return None
+
+            if frame is None:
+                hablar("No pude capturar una de las fotografías, señor.")
+                return None
+
+            ruta = os.path.abspath(
+                f"producto_{nombre}_{int(time.time())}.jpg"
+            )
+
+            if not cv2.imwrite(ruta, frame):
+                hablar("No pude guardar una fotografía, señor.")
+                return None
+
+            rutas.append(ruta)
+
+    except Exception as e:
+        print("Error capturando fotografías:", e)
+        hablar("Ocurrió un problema con la cámara, señor.")
+        return None
+
+    finally:
+        cap.release()
+        cv2.destroyAllWindows()
+
+    hablar("Las tres fotografías fueron capturadas correctamente, señor.")
+
+    return rutas
+
 
 
     

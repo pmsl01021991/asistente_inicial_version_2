@@ -16,6 +16,7 @@ import time
 from utilidades.recursos import recurso
 from google_busquedas import buscar_en_google_es, obtener_primer_video_youtube
 from google_busquedas import traducir_y_hablar
+from reconocimiento_productos import analizar_producto
 
 
 class ComandosRouter:
@@ -318,7 +319,7 @@ class ComandosRouter:
             )
 
             return
-        
+                
         elif any(frase in comando for frase in (
             "identifica lo que te muestro",
             "identifica este objeto",
@@ -329,15 +330,49 @@ class ComandosRouter:
             resultado = comandos_camara.identificar_objeto(self.hablar)
 
             if resultado:
-                self.jarvis_ui.mostrar_resultados_objeto(
-                    nombre=resultado["nombre"],
-                    detalles=resultado["detalles"],
-                    enlaces=resultado["enlaces"],
-                    ruta_imagen=resultado["ruta_imagen"]
-                )
+                try:
+                    self.hablar("Ahora analizaremos varias partes del producto, señor.")
+
+                    fotografias = comandos_camara.capturar_varias_fotos(
+                        self.hablar
+                    )
+
+                    if not fotografias:
+                        return
+
+                    detalles = analizar_producto(fotografias)
+
+                    consulta = urllib.parse.quote_plus(detalles[:1000])
+
+                    enlaces = [
+                        (
+                            "Buscar en Mercado Libre",
+                            f"https://listado.mercadolibre.com.pe/{consulta}"
+                        ),
+                        (
+                            "Buscar en Google Shopping",
+                            f"https://www.google.com/search?tbm=shop&q={consulta}"
+                        ),
+                        (
+                            "Buscar más información",
+                            f"https://www.google.com/search?q={consulta}"
+                        )
+                    ]
+
+                    self.jarvis_ui.mostrar_resultados_objeto(
+                        nombre=resultado["nombre"],
+                        detalles=detalles,
+                        enlaces=enlaces,
+                        ruta_imagen=fotografias[0]
+                    )
+
+                    self.hablar("Análisis del producto completado, señor.")
+
+                except Exception as e:
+                    print("Error analizando producto:", e)
+                    self.hablar("No pude completar el análisis del producto, señor.")
 
             return
-
 
 
         elif ( "jarvis vision" in comando or "jarvis visión" in comando):
@@ -406,13 +441,13 @@ class ComandosRouter:
             return
 
 
-        elif es_consulta_explicativa(comando) and not comando.startswith((
-            "que es ",
-            "quien es ",
-            "como puedo ",
-            "buscar ",
-            "buscar en google ",
-            "busca "
+        elif comando.startswith((
+            "explicame visualmente",
+            "explicame de forma visual",
+            "haz una explicacion visual",
+            "prepara una explicacion visual",
+            "muestrame una explicacion visual",
+            "quiero una explicacion visual"
         )):
 
             self.jarvis_ui.cambiar_color_texto("pensando")

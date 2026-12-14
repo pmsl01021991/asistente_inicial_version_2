@@ -15,3 +15,4 @@ whatsapp-server/.wwebjs_cache/
 *.pyc
 whatsapp-server/.wwebjs_auth_backup/
 .vscode/
+.env

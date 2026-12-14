@@ -64,6 +64,15 @@ class InterfazJarvisAnimada:
             y=350,
             anchor="center"
         )
+        
+        self.label_imagen.bind(
+            "<Button-1>",
+            self.mostrar_boton_voz
+        )
+
+        self.voz_manager = None
+        self.boton_voz = None
+        self.menu_voces = None
 
         # --------------------------------
         # CONTENEDORES DE IMÁGENES
@@ -247,6 +256,86 @@ class InterfazJarvisAnimada:
         except Exception as e:
 
             print("Error mostrando imagen:", e)
+            
+    def configurar_selector_voz(self, voz_manager):
+
+        self.voz_manager = voz_manager
+
+        self.menu_voces = tk.Menu(
+            self.ventana,
+            tearoff=0,
+            bg="#00151f",
+            fg="cyan",
+            activebackground="#006b83",
+            activeforeground="white",
+            font=("Courier", 10)
+        )
+
+        for nombre, voz in self.voz_manager.obtener_voces_espanol().items():
+
+            self.menu_voces.add_command(
+                label=nombre,
+                command=lambda v=voz: self.seleccionar_voz(v)
+            )
+
+        self.boton_voz = tk.Button(
+            self.ventana,
+            text="CAMBIAR ACENTO  ▼",
+            command=self.abrir_menu_voces,
+            bg="#00151f",
+            fg="cyan",
+            activebackground="#003344",
+            activeforeground="white",
+            font=("Courier", 10, "bold"),
+            relief="flat",
+            bd=1,
+            highlightbackground="cyan",
+            highlightthickness=1,
+            cursor="hand2"
+        )
+
+
+    def mostrar_boton_voz(self, event=None):
+
+        if self.boton_voz is None:
+            return
+
+        if self.boton_voz.winfo_manager():
+            self.boton_voz.place_forget()
+        else:
+            self.boton_voz.place(
+                x=450,
+                y=510,
+                anchor="center"
+            )
+
+
+    def abrir_menu_voces(self):
+
+        if self.menu_voces:
+            self.menu_voces.post(
+                self.boton_voz.winfo_rootx(),
+                self.boton_voz.winfo_rooty() + self.boton_voz.winfo_height()
+            )
+
+
+    def seleccionar_voz(self, voz):
+
+        if self.voz_manager.cambiar_voz(voz):
+
+            nombre = next(
+                (
+                    nombre
+                    for nombre, identificador
+                    in self.voz_manager.obtener_voces_espanol().items()
+                    if identificador == voz
+                ),
+                "Nueva voz"
+            )
+
+            self.actualizar_estado(
+                f"Acento seleccionado: {nombre}"
+            )
     
     
     def mostrar_resultados_objeto(self, nombre, detalles="", enlaces=None, ruta_imagen=None):
@@ -256,7 +345,7 @@ class InterfazJarvisAnimada:
                 nombre, detalles, enlaces or [], ruta_imagen
             )
         )
-
+    
     def _mostrar_resultados_objeto(self, nombre, detalles, enlaces, ruta_imagen):
         self.limpiar_resultados_objeto()
 
@@ -268,11 +357,11 @@ class InterfazJarvisAnimada:
         )
 
         panel_izquierdo.place(
-            x=140,
+            x=165,
             y=350,
             anchor="center",
-            width=230,
-            height=330
+            width=300,
+            height=500
         )
 
         tk.Label(
@@ -280,13 +369,13 @@ class InterfazJarvisAnimada:
             text="PRODUCTO IDENTIFICADO",
             fg="cyan",
             bg="black",
-            font=("Courier", 10, "bold")
-        ).pack(pady=10)
+            font=("Courier", 12, "bold")
+        ).pack(pady=15)
 
         if ruta_imagen and os.path.exists(ruta_imagen):
             try:
                 imagen = Image.open(ruta_imagen).convert("RGB")
-                imagen.thumbnail((190, 160), Image.Resampling.LANCZOS)
+                imagen.thumbnail((255, 230), Image.Resampling.LANCZOS)
                 foto = ImageTk.PhotoImage(imagen)
 
                 etiqueta_imagen = tk.Label(
@@ -294,20 +383,21 @@ class InterfazJarvisAnimada:
                     image=foto,
                     bg="black"
                 )
-                etiqueta_imagen.pack(pady=5)
+                etiqueta_imagen.pack(pady=10)
                 self.resultado_imagen = foto
+
             except Exception as e:
-                print("Error cargando imagen del producto:", e)
+                print("Error cargando imagen:", e)
 
         tk.Label(
             panel_izquierdo,
             text=nombre,
             fg="white",
             bg="black",
-            font=("Courier", 11, "bold"),
-            wraplength=210,
+            font=("Courier", 12, "bold"),
+            wraplength=270,
             justify="center"
-        ).pack(pady=10)
+        ).pack(pady=15, padx=10)
 
         panel_derecho = tk.Frame(
             self.ventana,
@@ -317,49 +407,105 @@ class InterfazJarvisAnimada:
         )
 
         panel_derecho.place(
-            x=760,
+            x=735,
             y=350,
             anchor="center",
-            width=230,
-            height=330
+            width=300,
+            height=500
         )
 
         tk.Label(
             panel_derecho,
-            text="INFORMACIÓN",
+            text="INFORMACIÓN DEL PRODUCTO",
             fg="cyan",
             bg="black",
             font=("Courier", 11, "bold")
-        ).pack(pady=10)
+        ).pack(pady=12)
+
+        contenedor = tk.Frame(panel_derecho, bg="black")
+        contenedor.pack(fill="both", expand=True, padx=8, pady=5)
+
+        canvas = tk.Canvas(
+            contenedor,
+            bg="black",
+            highlightthickness=0
+        )
+
+        scrollbar = tk.Scrollbar(
+            contenedor,
+            orient="vertical",
+            command=canvas.yview
+        )
+
+        contenido = tk.Frame(canvas, bg="black")
+
+        ventana_contenido = canvas.create_window(
+            (0, 0),
+            window=contenido,
+            anchor="nw"
+        )
+
+        contenido.bind(
+            "<Configure>",
+            lambda event: canvas.configure(
+                scrollregion=canvas.bbox("all")
+            )
+        )
+
+        canvas.bind(
+            "<Configure>",
+            lambda event: canvas.itemconfigure(
+                ventana_contenido,
+                width=event.width
+            )
+        )
+
+        canvas.configure(yscrollcommand=scrollbar.set)
+
+        canvas.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+
+        def desplazar(event):
+            canvas.yview_scroll(
+                int(-event.delta / 120),
+                "units"
+            )
+
+        canvas.bind("<MouseWheel>", desplazar)
+        contenido.bind("<MouseWheel>", desplazar)
 
         tk.Label(
-            panel_derecho,
-            text=detalles or "No hay información adicional disponible.",
+            contenido,
+            text=detalles or "No hay información disponible.",
             fg="white",
             bg="black",
-            font=("Courier", 9),
-            wraplength=205,
-            justify="left"
-        ).pack(padx=10, pady=5)
+            font=("Courier", 10),
+            wraplength=255,
+            justify="left",
+            anchor="w"
+        ).pack(fill="x", padx=8, pady=10)
 
         tk.Label(
-            panel_derecho,
+            contenido,
             text="ENLACES DE COMPRA",
             fg="cyan",
             bg="black",
-            font=("Courier", 10, "bold")
-        ).pack(pady=10)
+            font=("Courier", 11, "bold")
+        ).pack(pady=12)
 
         for titulo, url in enlaces:
             enlace = tk.Label(
-                panel_derecho,
-                text=titulo,
+                contenido,
+                text=titulo + " ↗",
                 fg="#00d9ff",
                 bg="black",
-                font=("Courier", 9, "underline"),
-                cursor="hand2"
+                font=("Courier", 10, "underline"),
+                cursor="hand2",
+                wraplength=255
             )
-            enlace.pack(pady=5)
+
+            enlace.pack(pady=10, padx=8)
+
             enlace.bind(
                 "<Button-1>",
                 lambda event, direccion=url: webbrowser.open(direccion)
@@ -369,6 +515,7 @@ class InterfazJarvisAnimada:
             panel_izquierdo,
             panel_derecho
         ]
+
 
     def limpiar_resultados_objeto(self):
         for panel in getattr(self, "paneles_resultado", []):
